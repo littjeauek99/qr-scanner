@@ -5,82 +5,167 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>현장 입출고 실시간 스캐너</title>
   <style>
-    body { font-family: sans-serif; margin: 0; padding: 12px; background: #f8f9fa; text-align: center; }
+    body { font-family: sans-serif; margin: 0; padding: 12px; background: #f8f9fa; text-align: center; transition: background 0.2s; }
+    body.flash-ok { background: #c8e6c9; }
+    /* 잠금 화면 스타일 */
+    #authScreen { max-width: 380px; margin: 60px auto; background: white; padding: 28px 20px; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+    #pinInput { font-size: 24px; padding: 14px; width: 85%; text-align: center; border: 2px solid #ccc; border-radius: 10px; margin: 16px 0; }
+    #authBtn { background: #1a73e8; color: white; font-size: 20px; font-weight: bold; padding: 15px; border: none; border-radius: 10px; width: 92%; cursor: pointer; }
+    #authMsg { color: #d93025; font-weight: bold; font-size: 14px; min-height: 20px; margin-top: 10px; }
+    /* 메인 스캐너 화면 스타일 */
+    #appScreen { display: none; }
     .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 14px; color: #555; }
-    .type-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
-    .type-btn { padding: 14px 5px; font-size: 15px; font-weight: bold; border: 2px solid #ddd; border-radius: 10px; background: white; color: #333; cursor: pointer; }
+    .type-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    .type-btn { padding: 13px 5px; font-size: 15px; font-weight: bold; border: 2px solid #ddd; border-radius: 10px; background: white; color: #333; cursor: pointer; }
     .type-btn.active-out  { background: #d93025; color: white; border-color: #d93025; }
     .type-btn.active-in   { background: #188038; color: white; border-color: #188038; }
     .type-btn.active-rent { background: #e37400; color: white; border-color: #e37400; }
     .type-btn.active-ret  { background: #1a73e8; color: white; border-color: #1a73e8; }
-    .status-card { background: white; padding: 12px; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 12px; }
+    .status-card { background: white; padding: 12px; border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 10px; }
     .worker-box { font-size: 18px; font-weight: bold; color: #1a73e8; margin-bottom: 6px; }
-    .guide-text { font-size: 15px; color: #d93025; font-weight: bold; }
-    .video-wrap { position: relative; width: 100%; max-width: 420px; margin: 0 auto; border-radius: 12px; overflow: hidden; background: #000; }
+    .guide-text { font-size: 16px; color: #d93025; font-weight: bold; min-height: 22px; }
+    .video-wrap { position: relative; width: 100%; max-width: 420px; margin: 0 auto; border-radius: 12px; overflow: hidden; background: #000; min-height: 250px; }
     video { width: 100%; height: auto; display: block; object-fit: cover; }
-    .scan-frame { position: absolute; top: 50%; left: 50%; width: 220px; height: 220px; transform: translate(-50%, -50%); border: 3px solid #00e676; border-radius: 16px; box-shadow: 0 0 0 9999px rgba(0,0,0,0.45); pointer-events: none; }
-    #logBox { margin-top: 12px; text-align: left; font-size: 14px; max-height: 200px; overflow-y: auto; }
-    .log-item { background: white; padding: 10px; border-left: 5px solid #188038; border-radius: 6px; margin-bottom: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+    .scan-frame { position: absolute; top: 50%; left: 50%; width: 210px; height: 210px; transform: translate(-50%, -50%); border: 4px solid #00e676; border-radius: 16px; box-shadow: 0 0 0 9999px rgba(0,0,0,0.45); pointer-events: none; transition: border-color 0.2s; }
+    .scan-frame.locked { border-color: #ffab00; }
+    #logBox { margin-top: 10px; text-align: left; font-size: 14px; max-height: 210px; overflow-y: auto; }
+    .log-item { background: white; padding: 10px; border-left: 5px solid #188038; border-radius: 6px; margin-bottom: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.08); display: flex; justify-content: space-between; align-items: center; }
     .reset-btn { background: #eee; border: none; padding: 5px 10px; border-radius: 6px; font-size: 13px; margin-left: 8px; }
+    .undo-btn { background: #ffebee; color: #d93025; border: 1px solid #ffcdd2; padding: 6px 10px; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer; }
   </style>
 </head>
 <body>
-  <div class="header">
-    <span>👷 담당: <b id="mgrDisplay">확인 중...</b></span>
-    <span onclick="resetAuth()" style="text-decoration:underline; cursor:pointer;">담당자 변경</span>
+
+  <!-- 1. 관리자 PIN 인증 잠금 화면 -->
+  <div id="authScreen">
+    <h2 style="margin:0 0 8px 0; font-size:24px;">🔒 창고 관리자 인증</h2>
+    <p style="color:#5f6368; font-size:14px; margin:0;">등록된 관리자 비밀번호를 입력하세요</p>
+    <input id="pinInput" type="password" inputmode="numeric" placeholder="비밀번호 입력" onkeyup="if(event.key==='Enter') verifyPin();">
+    <button id="authBtn" onclick="verifyPin()">접속하기</button>
+    <div id="authMsg"></div>
   </div>
 
-  <div class="type-grid">
-    <button id="btn0" class="type-btn active-out" onclick="setType(0, '지급 / Cấp phát', 'active-out')">📤 지급 / Cấp phát</button>
-    <button id="btn1" class="type-btn" onclick="setType(1, '반납 / Trả vật tư', 'active-in')">📥 반납 / Trả vật tư</button>
-    <button id="btn2" class="type-btn" onclick="setType(2, '대여 / Cho mượn', 'active-rent')">🔄 대여 / Cho mượn</button>
-    <button id="btn3" class="type-btn" onclick="setType(3, '회수 / Thu hồi', 'active-ret')">↩️ 회수 / Thu hồi</button>
-  </div>
-
-  <div class="status-card">
-    <div class="worker-box">
-      수령/반납자: <span id="workerName">미선택 (인부 QR 비추기)</span>
-      <button class="reset-btn" onclick="clearWorker()">변경</button>
+  <!-- 2. 인증 후 열리는 실시간 스캐너 메인 화면 -->
+  <div id="appScreen">
+    <div class="header">
+      <span>👷 담당: <b id="mgrDisplay">확인 중</b></span>
+      <span onclick="logout()" style="text-decoration:underline; cursor:pointer; color:#d93025; font-weight:bold;">로그아웃</span>
     </div>
-    <div id="guideText" class="guide-text">① 카메라에 인부 QR코드를 갖다 대세요</div>
-  </div>
 
-  <div class="video-wrap">
-    <video id="video" playsinline autoplay muted></video>
-    <div class="scan-frame"></div>
+    <div class="type-grid">
+      <button id="btn0" class="type-btn active-out" onclick="setType(0, '지급 / Cấp phát', 'active-out')">📤 지급 / Cấp phát</button>
+      <button id="btn1" class="type-btn" onclick="setType(1, '반납 / Trả vật tư', 'active-in')">📥 반납 / Trả vật tư</button>
+      <button id="btn2" class="type-btn" onclick="setType(2, '대여 / Cho mượn', 'active-rent')">🔄 대여 / Cho mượn</button>
+      <button id="btn3" class="type-btn" onclick="setType(3, '회수 / Thu hồi', 'active-ret')">↩️ 회수 / Thu hồi</button>
+    </div>
+
+    <div class="status-card">
+      <div class="worker-box">
+        수령/반납자: <span id="workerName">미선택 (인부 QR 비추기)</span>
+        <button class="reset-btn" onclick="clearWorker()">변경</button>
+      </div>
+      <div id="guideText" class="guide-text">① 카메라에 인부 QR코드를 갖다 대세요</div>
+    </div>
+
+    <div class="video-wrap">
+      <video id="video" playsinline autoplay muted></video>
+      <div id="scanFrame" class="scan-frame"></div>
+    </div>
+    <canvas id="canvas" style="display:none;"></canvas>
+    <div id="logBox"></div>
   </div>
-  <div id="logBox"></div>
 
   <script>
-    // ⚠️ 본인의 Apps Script 웹 앱(/exec) 주소를 아래에 넣으세요
-    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxLdt3rmlIIDTi8qY9KUcdoxoUszpIN0K-Qg5mhSYQNXFGy978iRjiHnvD4f9nCSKty/exec";
+    (function() {
+      const s = document.createElement("script");
+      s.src = "https://" + "cdn.jsdelivr.net" + "/npm/jsqr@1.4.0/dist/jsQR.min.js";
+      document.head.appendChild(s);
+    })();
+
+    const APPS_SCRIPT_URL = "https://google.com";
 
     let currentType = "지급 / Cấp phát";
     let currentWorkerCode = "";
-    let managerName = localStorage.getItem("wh_mgr") || "";
+    let managerName = "";
     let isProcessing = false;
-    let lastText = "";
-    let lastTime = 0;
+    let lastRecordedCode = "";
+    let lastRecordedTime = 0;
+    let cameraStarted = false;
 
-    if (!managerName) {
-      managerName = prompt("창고 담당자 이름을 입력하세요:") || "관리자";
-      localStorage.setItem("wh_mgr", managerName);
+    // PIN 번호 시트 대조 함수
+    async function verifyPin(savedPin) {
+      const pinVal = savedPin || document.getElementById("pinInput").value.trim();
+      if (!pinVal) {
+        document.getElementById("authMsg").innerText = "비밀번호를 입력해주세요.";
+        return;
+      }
+
+      document.getElementById("authBtn").disabled = true;
+      document.getElementById("authMsg").style.color = "#1a73e8";
+      document.getElementById("authMsg").innerText = "⏳ 관리자 권한 확인 중...";
+
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: "POST",
+          body: JSON.stringify({ action: "auth", pin: pinVal })
+        });
+        const data = await res.json();
+
+        if (data.status === "ok") {
+          localStorage.setItem("wh_saved_pin", pinVal);
+          managerName = data.manager;
+          document.getElementById("mgrDisplay").innerText = managerName;
+          document.getElementById("authScreen").style.display = "none";
+          document.getElementById("appScreen").style.display = "block";
+          initCamera();
+        } else {
+          localStorage.removeItem("wh_saved_pin");
+          document.getElementById("authMsg").style.color = "#d93025";
+          document.getElementById("authMsg").innerText = "❌ " + (data.message || "비밀번호가 일치하지 않습니다.");
+        }
+      } catch (err) {
+        document.getElementById("authMsg").style.color = "#d93025";
+        document.getElementById("authMsg").innerText = "통신 오류: " + err.message;
+      } finally {
+        document.getElementById("authBtn").disabled = false;
+      }
     }
-    document.getElementById("mgrDisplay").innerText = managerName;
 
-    function resetAuth() {
-      localStorage.removeItem("wh_mgr");
+    function logout() {
+      localStorage.removeItem("wh_saved_pin");
       location.reload();
+    }
+
+    function playBeep(isSuccess) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(isSuccess ? 1050 : 400, ctx.currentTime);
+        gain.gain.setValueAtTime(0.3, ctx.currentTime);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.12);
+      } catch (e) {}
+    }
+
+    function flashScreen() {
+      document.body.classList.add("flash-ok");
+      setTimeout(() => document.body.classList.remove("flash-ok"), 350);
     }
 
     function setType(idx, val, activeClass) {
       currentType = val;
+      lastRecordedCode = "";
       for (let i = 0; i < 4; i++) document.getElementById("btn" + i).className = "type-btn";
       document.getElementById("btn" + idx).className = "type-btn " + activeClass;
     }
 
     function clearWorker() {
       currentWorkerCode = "";
+      lastRecordedCode = "";
       document.getElementById("workerName").innerText = "미선택 (인부 QR 비추기)";
       document.getElementById("guideText").innerText = "① 카메라에 인부 QR코드를 갖다 대세요";
       document.getElementById("guideText").style.color = "#d93025";
@@ -99,76 +184,135 @@
     }
 
     async function handleQR(rawText) {
-      const now = Date.now();
-      if (isProcessing || (rawText === lastText && now - lastTime < 2500)) return;
-      lastText = rawText;
-      lastTime = now;
-
+      if (isProcessing) return;
       const code = extractCode(rawText);
+      const now = Date.now();
 
       if (code.toUpperCase().startsWith("EMP:")) {
-        currentWorkerCode = code.substring(4).trim();
+        const wCode = code.substring(4).trim();
+        if (wCode === currentWorkerCode && now - lastRecordedTime < 3000) return;
+
+        currentWorkerCode = wCode;
+        lastRecordedCode = "";
+        lastRecordedTime = now;
+
+        playBeep(true);
+        flashScreen();
+        if (navigator.vibrate) navigator.vibrate(120);
+
         document.getElementById("workerName").innerText = currentWorkerCode;
-        document.getElementById("guideText").innerText = "✅ 작업자 확인! 이제 ② 공구 QR을 차례대로 갖다 대세요";
+        document.getElementById("guideText").innerText = "✅ 작업자 확인! 이제 ② 공구 QR을 비추세요";
         document.getElementById("guideText").style.color = "#188038";
-        if (navigator.vibrate) navigator.vibrate(100);
         return;
       }
 
       if (!currentWorkerCode) {
-        document.getElementById("guideText").innerText = "⚠️ 먼저 인부 QR을 갖다 대주세요!";
-        document.getElementById("guideText").style.color = "#d93025";
-        return;
-      }
-
-      isProcessing = true;
-      document.getElementById("guideText").innerText = "⏳ [" + code + "] 기록 중...";
-      document.getElementById("guideText").style.color = "#e37400";
-
-      try {
-        const res = await fetch(APPS_SCRIPT_URL, {
-          method: "POST",
-          body: JSON.stringify({ item: code, type: currentType, worker: currentWorkerCode, manager: managerName })
-        });
-        const data = await res.json();
-
-        if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
-        document.getElementById("workerName").innerText = data.worker + " (" + currentWorkerCode + ")";
-        document.getElementById("guideText").innerText = "✅ 기록 완료! 다음 공구를 계속 갖다 대세요";
-        document.getElementById("guideText").style.color = "#188038";
-
-        const logBox = document.getElementById("logBox");
-        const div = document.createElement("div");
-        div.className = "log-item";
-        div.innerHTML = "<b>[" + currentType.split("/")[0].trim() + "] " + code + "</b> → " + data.worker + "<br><span style='color:gray; font-size:12px;'>" + data.time + " (" + data.row + "행)</span>";
-        logBox.insertBefore(div, logBox.firstChild);
-      } catch (err) {
-        alert("전송 오류: " + err.message);
-      } finally {
-        isProcessing = false;
-      }
-    }
-
-    async function initCamera() {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
-        const video = document.getElementById("video");
-        video.srcObject = stream;
-        await video.play();
-
-        const detector = new BarcodeDetector({ formats: ["qr_code"] });
-        setInterval(async () => {
-          if (video.readyState === video.HAVE_ENOUGH_DATA) {
-            const barcodes = await detector.detect(video);
-            if (barcodes.length > 0) handleQR(barcodes[0].rawValue);
-          }
-        }, 250);
-      } catch (err) {
-        document.getElementById("guideText").innerText = "카메라 권한을 허용해주세요: " + err.message;
-      }
-    }
-
-    window.onload = initCamera;
-  </script>
-</body>
-</html>
+        if (now - lastRecordedTime > 2000) {
+          lastRecordedTime = now;
+          playBeep(false);
+          document.getElementById("guideText").innerText = "⚠️ 먼저 인부 QR을 비춰주세요!";
+document.getElementById("guideText").style.color = "#d93025";
+}
+return;
+}
+if (code === lastRecordedCode && now - lastRecordedTime < 4500) {
+return;
+}
+isProcessing = true;
+lastRecordedCode = code;
+lastRecordedTime = now;
+playBeep(true);
+flashScreen();
+if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+document.getElementById("scanFrame").classList.add("locked");
+document.getElementById("guideText").innerText = "⏳ [" + code + "] 전송 중... (QR을 치워주세요)";
+document.getElementById("guideText").style.color = "#e37400";
+try {
+const res = await fetch(APPS_SCRIPT_URL, {
+method: "POST",
+body: JSON.stringify({ action: "insert", item: code, type: currentType, worker: currentWorkerCode, manager: managerName })
+});
+const data = await res.json();
+document.getElementById("workerName").innerText = data.worker + " (" + currentWorkerCode + ")";
+document.getElementById("guideText").innerText = "✅ [" + code + "] 등록 완료! 다음 공구를 비추세요";
+document.getElementById("guideText").style.color = "#188038";
+const logBox = document.getElementById("logBox");
+const div = document.createElement("div");
+div.className = "log-item";
+div.id = "row-" + data.row;
+div.innerHTML = "[" + currentType.split("/")[0].trim() + "] " + code + " → " + data.worker + "
+" + data.time + " (" + data.row + "행)"
++ "<button class='undo-btn' onclick="undoRow(" + data.row + ", '" + code + "')">❌ 취소";
+logBox.insertBefore(div, logBox.firstChild);
+} catch (err) {
+lastRecordedCode = "";
+alert("전송 오류: " + err.message);
+} finally {
+setTimeout(() => {
+isProcessing = false;
+document.getElementById("scanFrame").classList.remove("locked");
+}, 800);
+}
+}
+async function undoRow(rowNum, code) {
+if (!confirm(rowNum + "행 [" + code + "] 기록을 삭제하시겠습니까?")) return;
+try {
+const res = await fetch(APPS_SCRIPT_URL, {
+method: "POST",
+body: JSON.stringify({ action: "delete", row: rowNum })
+});
+const data = await res.json();
+if (data.status === "ok") {
+const el = document.getElementById("row-" + rowNum);
+if (el) el.remove();
+lastRecordedCode = "";
+document.getElementById("guideText").innerText = "🗑️ " + rowNum + "행 기록이 취소되었습니다.";
+}
+} catch (err) {
+alert("취소 실패: " + err.message);
+}
+}
+async function initCamera() {
+if (cameraStarted) return;
+cameraStarted = true;
+try {
+const stream = await navigator.mediaDevices.getUserMedia({
+video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 }, focusMode: { ideal: "continuous" } },
+audio: false
+});
+const video = document.getElementById("video");
+video.srcObject = stream;
+await video.play();
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d", { willReadFrequently: true });
+const detector = ("BarcodeDetector" in window) ? new BarcodeDetector({ formats: ["qr_code"] }) : null;
+setInterval(async () => {
+if (video.readyState !== video.HAVE_ENOUGH_DATA || isProcessing) return;
+if (detector) {
+try {
+const barcodes = await detector.detect(video);
+if (barcodes && barcodes.length > 0) {
+handleQR(barcodes[0].rawValue);
+return;
+}
+} catch (e) {}
+}
+if (typeof jsQR !== "undefined") {
+canvas.width = video.videoWidth;
+canvas.height = video.videoHeight;
+ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+const qr = jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: "dontInvert" });
+if (qr && qr.data) handleQR(qr.data);
+}
+}, 250);
+} catch (err) {
+document.getElementById("guideText").innerText = "카메라 권한 오류: " + err.message;
+}
+}
+window.onload = function() {
+const savedPin = localStorage.getItem("wh_saved_pin");
+if (savedPin) {
+verifyPin(savedPin);
+}
+}
