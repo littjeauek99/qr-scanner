@@ -7,12 +7,10 @@
   <style>
     body { font-family: sans-serif; margin: 0; padding: 12px; background: #f8f9fa; text-align: center; transition: background 0.2s; }
     body.flash-ok { background: #c8e6c9; }
-    /* 잠금 화면 스타일 */
     #authScreen { max-width: 380px; margin: 60px auto; background: white; padding: 28px 20px; border-radius: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
     #pinInput { font-size: 24px; padding: 14px; width: 85%; text-align: center; border: 2px solid #ccc; border-radius: 10px; margin: 16px 0; }
     #authBtn { background: #1a73e8; color: white; font-size: 20px; font-weight: bold; padding: 15px; border: none; border-radius: 10px; width: 92%; cursor: pointer; }
     #authMsg { color: #d93025; font-weight: bold; font-size: 14px; min-height: 20px; margin-top: 10px; }
-    /* 메인 스캐너 화면 스타일 */
     #appScreen { display: none; }
     .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 14px; color: #555; }
     .type-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
@@ -36,7 +34,6 @@
 </head>
 <body>
 
-  <!-- 1. 관리자 PIN 인증 잠금 화면 -->
   <div id="authScreen">
     <h2 style="margin:0 0 8px 0; font-size:24px;">🔒 창고 관리자 인증</h2>
     <p style="color:#5f6368; font-size:14px; margin:0;">등록된 관리자 비밀번호를 입력하세요</p>
@@ -45,7 +42,6 @@
     <div id="authMsg"></div>
   </div>
 
-  <!-- 2. 인증 후 열리는 실시간 스캐너 메인 화면 -->
   <div id="appScreen">
     <div class="header">
       <span>👷 담당: <b id="mgrDisplay">확인 중</b></span>
@@ -74,7 +70,6 @@
     <canvas id="canvas" style="display:none;"></canvas>
     <div id="logBox"></div>
   </div>
-
   <script>
     (function() {
       const s = document.createElement("script");
@@ -82,7 +77,7 @@
       document.head.appendChild(s);
     })();
 
-    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxLdt3rmlIIDTi8qY9KUcdoxoUszpIN0K-Qg5mhSYQNXFGy978iRjiHnvD4f9nCSKty/exec";
+    const APPS_SCRIPT_URL = "https://google.com";
 
     let currentType = "지급 / Cấp phát";
     let currentWorkerCode = "";
@@ -92,7 +87,6 @@
     let lastRecordedTime = 0;
     let cameraStarted = false;
 
-    // PIN 번호 시트 대조 함수
     async function verifyPin(savedPin) {
       const pinVal = savedPin || document.getElementById("pinInput").value.trim();
       if (!pinVal) {
@@ -211,108 +205,124 @@
           lastRecordedTime = now;
           playBeep(false);
           document.getElementById("guideText").innerText = "⚠️ 먼저 인부 QR을 비춰주세요!";
-document.getElementById("guideText").style.color = "#d93025";
-}
-return;
-}
-if (code === lastRecordedCode && now - lastRecordedTime < 4500) {
-return;
-}
-isProcessing = true;
-lastRecordedCode = code;
-lastRecordedTime = now;
-playBeep(true);
-flashScreen();
-if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
-document.getElementById("scanFrame").classList.add("locked");
-document.getElementById("guideText").innerText = "⏳ [" + code + "] 전송 중... (QR을 치워주세요)";
-document.getElementById("guideText").style.color = "#e37400";
-try {
-const res = await fetch(APPS_SCRIPT_URL, {
-method: "POST",
-body: JSON.stringify({ action: "insert", item: code, type: currentType, worker: currentWorkerCode, manager: managerName })
-});
-const data = await res.json();
-document.getElementById("workerName").innerText = data.worker + " (" + currentWorkerCode + ")";
-document.getElementById("guideText").innerText = "✅ [" + code + "] 등록 완료! 다음 공구를 비추세요";
-document.getElementById("guideText").style.color = "#188038";
-const logBox = document.getElementById("logBox");
-const div = document.createElement("div");
-div.className = "log-item";
-div.id = "row-" + data.row;
-div.innerHTML = "[" + currentType.split("/")[0].trim() + "] " + code + " → " + data.worker + "
-" + data.time + " (" + data.row + "행)"
-+ "<button class='undo-btn' onclick="undoRow(" + data.row + ", '" + code + "')">❌ 취소";
-logBox.insertBefore(div, logBox.firstChild);
-} catch (err) {
-lastRecordedCode = "";
-alert("전송 오류: " + err.message);
-} finally {
-setTimeout(() => {
-isProcessing = false;
-document.getElementById("scanFrame").classList.remove("locked");
-}, 800);
-}
-}
-async function undoRow(rowNum, code) {
-if (!confirm(rowNum + "행 [" + code + "] 기록을 삭제하시겠습니까?")) return;
-try {
-const res = await fetch(APPS_SCRIPT_URL, {
-method: "POST",
-body: JSON.stringify({ action: "delete", row: rowNum })
-});
-const data = await res.json();
-if (data.status === "ok") {
-const el = document.getElementById("row-" + rowNum);
-if (el) el.remove();
-lastRecordedCode = "";
-document.getElementById("guideText").innerText = "🗑️ " + rowNum + "행 기록이 취소되었습니다.";
-}
-} catch (err) {
-alert("취소 실패: " + err.message);
-}
-}
-async function initCamera() {
-if (cameraStarted) return;
-cameraStarted = true;
-try {
-const stream = await navigator.mediaDevices.getUserMedia({
-video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 }, focusMode: { ideal: "continuous" } },
-audio: false
-});
-const video = document.getElementById("video");
-video.srcObject = stream;
-await video.play();
-const canvas = document.getElementById("canvas");
-const ctx = canvas.getContext("2d", { willReadFrequently: true });
-const detector = ("BarcodeDetector" in window) ? new BarcodeDetector({ formats: ["qr_code"] }) : null;
-setInterval(async () => {
-if (video.readyState !== video.HAVE_ENOUGH_DATA || isProcessing) return;
-if (detector) {
-try {
-const barcodes = await detector.detect(video);
-if (barcodes && barcodes.length > 0) {
-handleQR(barcodes[0].rawValue);
-return;
-}
-} catch (e) {}
-}
-if (typeof jsQR !== "undefined") {
-canvas.width = video.videoWidth;
-canvas.height = video.videoHeight;
-ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-const qr = jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: "dontInvert" });
-if (qr && qr.data) handleQR(qr.data);
-}
-}, 250);
-} catch (err) {
-document.getElementById("guideText").innerText = "카메라 권한 오류: " + err.message;
-}
-}
-window.onload = function() {
-const savedPin = localStorage.getItem("wh_saved_pin");
-if (savedPin) {
-verifyPin(savedPin);
-}
-}
+          document.getElementById("guideText").style.color = "#d93025";
+        }
+        return;
+      }
+
+      if (code === lastRecordedCode && now - lastRecordedTime < 4500) {
+        return;
+      }
+
+      isProcessing = true;
+      lastRecordedCode = code;
+      lastRecordedTime = now;
+
+      playBeep(true);
+      flashScreen();
+      if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+
+      document.getElementById("scanFrame").classList.add("locked");
+      document.getElementById("guideText").innerText = "⏳ [" + code + "] 전송 중... (QR을 치워주세요)";
+      document.getElementById("guideText").style.color = "#e37400";
+
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: "POST",
+          body: JSON.stringify({ action: "insert", item: code, type: currentType, worker: currentWorkerCode, manager: managerName })
+        });
+        const data = await res.json();
+
+        document.getElementById("workerName").innerText = data.worker + " (" + currentWorkerCode + ")";
+        document.getElementById("guideText").innerText = "✅ [" + code + "] 등록 완료! 다음 공구를 비추세요";
+        document.getElementById("guideText").style.color = "#188038";
+
+        const logBox = document.getElementById("logBox");
+        const div = document.createElement("div");
+        div.className = "log-item";
+        div.id = "row-" + data.row;
+        div.innerHTML = "<div><b>[" + currentType.split("/")[0].trim() + "] " + code + "</b> → " + data.worker + "<br><span style='color:gray; font-size:12px;'>" + data.time + " (" + data.row + "행)</span></div>"
+                      + "<button class='undo-btn' onclick=\"undoRow(" + data.row + ", '" + code + "')\">❌ 취소</button>";
+        logBox.insertBefore(div, logBox.firstChild);
+      } catch (err) {
+        lastRecordedCode = "";
+        alert("전송 오류: " + err.message);
+      } finally {
+        setTimeout(() => {
+          isProcessing = false;
+          document.getElementById("scanFrame").classList.remove("locked");
+        }, 800);
+      }
+    }
+
+    async function undoRow(rowNum, code) {
+      if (!confirm(rowNum + "행 [" + code + "] 기록을 삭제하시겠습니까?")) return;
+      try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: "POST",
+          body: JSON.stringify({ action: "delete", row: rowNum })
+        });
+        const data = await res.json();
+        if (data.status === "ok") {
+          const el = document.getElementById("row-" + rowNum);
+          if (el) el.remove();
+          lastRecordedCode = "";
+          document.getElementById("guideText").innerText = "🗑️ " + rowNum + "행 기록이 취소되었습니다.";
+        }
+      } catch (err) {
+        alert("취소 실패: " + err.message);
+      }
+    }
+
+    async function initCamera() {
+      if (cameraStarted) return;
+      cameraStarted = true;
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 }, focusMode: { ideal: "continuous" } },
+          audio: false
+        });
+        const video = document.getElementById("video");
+        video.srcObject = stream;
+        await video.play();
+
+        const canvas = document.getElementById("canvas");
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        const detector = ("BarcodeDetector" in window) ? new BarcodeDetector({ formats: ["qr_code"] }) : null;
+
+        setInterval(async () => {
+          if (video.readyState !== video.HAVE_ENOUGH_DATA || isProcessing) return;
+
+          if (detector) {
+            try {
+              const barcodes = await detector.detect(video);
+              if (barcodes && barcodes.length > 0) {
+                handleQR(barcodes[0].rawValue);
+                return;
+              }
+            } catch (e) {}
+          }
+
+          if (typeof jsQR !== "undefined") {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const qr = jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: "dontInvert" });
+            if (qr && qr.data) handleQR(qr.data);
+          }
+        }, 250);
+      } catch (err) {
+        document.getElementById("guideText").innerText = "카메라 권한 오류: " + err.message;
+      }
+    }
+
+    window.onload = function() {
+      const savedPin = localStorage.getItem("wh_saved_pin");
+      if (savedPin) {
+        verifyPin(savedPin);
+      }
+    };
+  </script>
+</body>
+</html>
