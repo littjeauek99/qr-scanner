@@ -147,9 +147,29 @@
       }
     }
 
+        let activeStream = null;
+    let scanTimer = null;
+
     function logout() {
       localStorage.removeItem("wh_saved_pin");
-      location.reload();
+      if (scanTimer) {
+        clearInterval(scanTimer);
+        scanTimer = null;
+      }
+      if (activeStream) {
+        activeStream.getTracks().forEach(track => track.stop());
+        activeStream = null;
+      }
+      cameraStarted = false;
+      currentWorkerCode = "";
+      lastRecordedCode = "";
+      document.getElementById("workerName").innerText = "미선택 (인부 QR 비추기)";
+      document.getElementById("guideText").innerText = "① 카메라에 인부 QR코드를 갖다 대세요";
+      document.getElementById("guideText").style.color = "#d93025";
+      document.getElementById("pinInput").value = "";
+      document.getElementById("authMsg").innerText = "";
+      document.getElementById("appScreen").style.display = "none";
+      document.getElementById("authScreen").style.display = "block";
     }
 
     function playBeep(isSuccess) {
@@ -297,23 +317,24 @@
       }
     }
 
-    async function initCamera() {
-      if (cameraStarted) return;
+       async function initCamera() {
+      if (cameraStarted && activeStream) return;
       cameraStarted = true;
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
+        activeStream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 }, focusMode: { ideal: "continuous" } },
           audio: false
         });
         const video = document.getElementById("video");
-        video.srcObject = stream;
+        video.srcObject = activeStream;
         await video.play();
 
         const canvas = document.getElementById("canvas");
         const ctx = canvas.getContext("2d", { willReadFrequently: true });
         const detector = ("BarcodeDetector" in window) ? new BarcodeDetector({ formats: ["qr_code"] }) : null;
 
-        setInterval(async () => {
+        if (scanTimer) clearInterval(scanTimer);
+        scanTimer = setInterval(async () => {
           if (video.readyState !== video.HAVE_ENOUGH_DATA || isProcessing) return;
 
           if (detector) {
