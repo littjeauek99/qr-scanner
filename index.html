@@ -87,6 +87,31 @@
     let lastRecordedTime = 0;
     let cameraStarted = false;
 
+    function sendToSheet(params) {
+      return new Promise((resolve, reject) => {
+        const cbName = "cb_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+        const script = document.createElement("script");
+        const query = Object.keys(params)
+          .map(k => encodeURIComponent(k) + "=" + encodeURIComponent(params[k]))
+          .join("&");
+
+        window[cbName] = function(data) {
+          delete window[cbName];
+          script.remove();
+          resolve(data);
+        };
+
+        script.onerror = function() {
+          delete window[cbName];
+          script.remove();
+          reject(new Error("서버 연결 실패 (새 버전 배포 확인 필요)"));
+        };
+
+        script.src = APPS_SCRIPT_URL + "?callback=" + cbName + "&" + query;
+        document.body.appendChild(script);
+      });
+    }
+
     async function verifyPin(savedPin) {
       const pinVal = savedPin || document.getElementById("pinInput").value.trim();
       if (!pinVal) {
@@ -99,11 +124,7 @@
       document.getElementById("authMsg").innerText = "⏳ 관리자 권한 확인 중...";
 
       try {
-        const res = await fetch(APPS_SCRIPT_URL, {
-          method: "POST",
-          body: JSON.stringify({ action: "auth", pin: pinVal })
-        });
-        const data = await res.json();
+        const data = await sendToSheet({ action: "auth", pin: pinVal });
 
         if (data.status === "ok") {
           localStorage.setItem("wh_saved_pin", pinVal);
@@ -176,7 +197,6 @@
       }
       return raw;
     }
-
     async function handleQR(rawText) {
       if (isProcessing) return;
       const code = extractCode(rawText);
@@ -227,23 +247,29 @@
       document.getElementById("guideText").style.color = "#e37400";
 
       try {
-        const res = await fetch(APPS_SCRIPT_URL, {
-          method: "POST",
-          body: JSON.stringify({ action: "insert", item: code, type: currentType, worker: currentWorkerCode, manager: managerName })
+        const data = await sendToSheet({
+          action: "insert",
+          item: code,
+          type: currentType,
+          worker: currentWorkerCode,
+          manager: managerName
         });
-        const data = await res.json();
 
-        document.getElementById("workerName").innerText = data.worker + " (" + currentWorkerCode + ")";
-        document.getElementById("guideText").innerText = "✅ [" + code + "] 등록 완료! 다음 공구를 비추세요";
-        document.getElementById("guideText").style.color = "#188038";
+        if (data.status === "ok") {
+          document.getElementById("workerName").innerText = data.worker + " (" + currentWorkerCode + ")";
+          document.getElementById("guideText").innerText = "✅ [" + code + "] 등록 완료! 다음 공구를 비추세요";
+          document.getElementById("guideText").style.color = "#188038";
 
-        const logBox = document.getElementById("logBox");
-        const div = document.createElement("div");
-        div.className = "log-item";
-        div.id = "row-" + data.row;
-        div.innerHTML = "<div><b>[" + currentType.split("/")[0].trim() + "] " + code + "</b> → " + data.worker + "<br><span style='color:gray; font-size:12px;'>" + data.time + " (" + data.row + "행)</span></div>"
-                      + "<button class='undo-btn' onclick=\"undoRow(" + data.row + ", '" + code + "')\">❌ 취소</button>";
-        logBox.insertBefore(div, logBox.firstChild);
+          const logBox = document.getElementById("logBox");
+          const div = document.createElement("div");
+          div.className = "log-item";
+          div.id = "row-" + data.row;
+          div.innerHTML = "<div><b>[" + currentType.split("/")[0].trim() + "] " + code + "</b> → " + data.worker + "<br><span style='color:gray; font-size:12px;'>" + data.time + " (" + data.row + "행)</span></div>"
+                        + "<button class='undo-btn' onclick=\"undoRow(" + data.row + ", '" + code + "')\">❌ 취소</button>";
+          logBox.insertBefore(div, logBox.firstChild);
+        } else {
+          throw new Error(data.message || "기록 실패");
+        }
       } catch (err) {
         lastRecordedCode = "";
         alert("전송 오류: " + err.message);
@@ -258,11 +284,7 @@
     async function undoRow(rowNum, code) {
       if (!confirm(rowNum + "행 [" + code + "] 기록을 삭제하시겠습니까?")) return;
       try {
-        const res = await fetch(APPS_SCRIPT_URL, {
-          method: "POST",
-          body: JSON.stringify({ action: "delete", row: rowNum })
-        });
-        const data = await res.json();
+        const data = await sendToSheet({ action: "delete", row: rowNum });
         if (data.status === "ok") {
           const el = document.getElementById("row-" + rowNum);
           if (el) el.remove();
