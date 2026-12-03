@@ -1,0 +1,15 @@
+{
+  "name": "현장 자재 입출고 스캐너",
+  "short_name": "현장입출고",
+  "start_url": "/qr-scanner/",
+  "display": "standalone",
+  "background_color": "#f8f9fa",
+  "theme_color": "#1a73e8",
+  "icons": [
+    {
+      "src": "https://flaticon.com",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
