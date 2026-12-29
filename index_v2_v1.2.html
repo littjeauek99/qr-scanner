@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><style>
+*{box-sizing:border-box}body{margin:0;background:#edf2f7;color:#18283a;font:15px Arial,sans-serif}header{background:#163d70;color:white;padding:18px 18px 16px}header b{font-size:18px;letter-spacing:.3px}header small{display:block;margin-top:5px;color:#dbeafe}main{max-width:640px;margin:0 auto;padding:14px 14px 30px}.card{background:white;border-radius:12px;border:1px solid #d5dfea;padding:15px;margin:0 0 12px}.card h2{font-size:16px;margin:0 0 12px;color:#163d70}label{display:block;font-weight:bold;font-size:13px;margin:12px 0 5px}input,select,textarea,button{font:inherit;min-height:44px;border-radius:7px}input,select,textarea{border:1px solid #b7c7db;background:white;width:100%;padding:9px;color:#18283a}button{border:1px solid #a7bbd3;background:#f5f8fc;color:#16477c;font-weight:bold;padding:9px 12px;cursor:pointer}button:disabled{opacity:.5;cursor:default}.primary{background:#184e90;color:white;border-color:#184e90;width:100%}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.line{display:flex;gap:8px;align-items:center}.line input{flex:1;min-width:0}.line button{flex:none}.help{font-size:12px;line-height:1.45;color:#516578;margin:6px 0}.selected{background:#eaf2fc;border-radius:7px;padding:11px;line-height:1.45;margin:8px 0;overflow-wrap:anywhere}.selected:empty{display:none}.results{max-height:210px;overflow:auto;margin-top:6px}.results button{width:100%;text-align:left;min-height:42px;font-weight:normal;margin:3px 0;background:white}.status{padding:12px;border-radius:8px;background:#e7eef6;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}.status.error{background:#ffe9e7;color:#921d20}.status.ok{background:#e4f4e9;color:#14582d}.actions{display:flex;gap:8px;margin:10px 0}.actions button{flex:1}video{width:100%;max-height:230px;background:#0a1625;border-radius:8px}#cameraPanel{margin-top:10px}.flag{font-size:12px;background:#fff4d8;padding:9px;color:#694b08;border-radius:7px;margin-bottom:12px}.hidden,[hidden]{display:none!important}
+</style></head><body><header><b>SHINHAN SNC ERP</b><small>모바일 거래 입력 / Giao dịch kho</small></header><main>
+<div class="flag">테스트 모드 · 원장 미기록 / Chế độ thử · Không ghi nhật ký</div>
+<div id="status" class="status" role="status">데이터 불러오는 중 / Đang tải dữ liệu…</div>
+<section id="login" class="card" hidden><h2>담당자 로그인 / Đăng nhập</h2><label for="password">개인 비밀번호 / Mật khẩu cá nhân</label><input id="password" type="password" autocomplete="current-password" maxlength="64" placeholder="영문+숫자 / Chữ và số"><div class="actions"><button id="loginBtn" class="primary">로그인 / Đăng nhập</button></div><p class="help">계정 정보는 비밀번호로 확인합니다 / Xác định tài khoản bằng mật khẩu.</p><div id="authMsg" class="status" hidden></div></section>
+<section id="passwordChange" class="card" hidden><h2>비밀번호 변경 / Đổi mật khẩu</h2><div id="changeName" class="selected"></div><p id="changeGuide" class="help"></p><label for="currentPassword">현재 비밀번호 / Mật khẩu hiện tại</label><input id="currentPassword" type="password" autocomplete="current-password" maxlength="64"><label for="newPassword">새 비밀번호 / Mật khẩu mới</label><input id="newPassword" type="password" autocomplete="new-password" maxlength="64"><label for="confirmPassword">새 비밀번호 확인 / Xác nhận mật khẩu mới</label><input id="confirmPassword" type="password" autocomplete="new-password" maxlength="64"><p class="help">영문+숫자 8~64자리 / Chữ và số, 8–64 ký tự</p><div class="actions"><button id="changeSubmit" class="primary">비밀번호 변경 / Đổi mật khẩu</button></div><div class="actions"><button id="changeCancel">돌아가기 / Quay lại</button><button id="changeLogout">로그아웃 / Đăng xuất</button></div><div id="changeMsg" class="status" role="status" hidden></div></section>
+<div id="form" hidden><section class="card"><div class="line" style="justify-content:space-between"><div><small>담당자 / Người phụ trách</small><div id="operatorName" style="font-weight:bold;margin-top:5px"></div></div><button id="logout">로그아웃 / Đăng xuất</button></div><button id="openChange" style="width:100%;margin:10px 0 0">비밀번호 변경 / Đổi mật khẩu</button></section>
+<section class="card"><h2>거래 정보 / Thông tin giao dịch</h2><label for="trade">거래구분 / Loại giao dịch</label><select id="trade"></select></section>
+<section class="card"><h2>QR 스캔 / Quét QR</h2><div class="actions"><button id="camera">카메라 / Camera</button><button id="photo">사진 QR / Ảnh QR</button></div><input type="file" id="photoInput" accept="image/*" capture="environment" hidden><div id="cameraPanel" hidden><video id="video" playsinline muted></video><button id="stop" style="width:100%;margin-top:6px">카메라 닫기 / Tắt camera</button></div><label for="raw">QR 코드 직접 입력 / Nhập mã QR</label><div class="line"><input id="raw" autocomplete="off" placeholder="ITEM:… / ASSET:… / EMP:…"><button id="rawApply">인식 / Nhận</button></div><div id="scanStatus" class="help" aria-live="polite"></div></section>
+<section class="card"><h2>물품 / Vật tư</h2><label for="itemSearch">품목·개체 검색 / Tìm vật tư, tài sản</label><input id="itemSearch" placeholder="코드, 품명, 규격 / Mã, tên, quy cách" autocomplete="off"><div id="itemResults" class="results"></div><div id="itemInfo" class="selected"></div><label for="qty">수량 / Số lượng</label><input id="qty" type="number" min="0.000001" step="any" inputmode="decimal" value="1"></section>
+<section class="card"><h2>이동 및 수령 / Kho và người nhận</h2><div id="personWrap"><label for="personSearch">수령·반납자 / Người nhận hoặc trả</label><input id="personSearch" autocomplete="off" placeholder="코드 또는 이름 / Mã hoặc tên"><div id="personResults" class="results"></div><div id="personInfo" class="selected"></div></div><div id="fromWrap"><label id="fromLabel" for="from">출발지 / Nơi xuất</label><select id="from"></select></div><div id="toWrap"><label id="toLabel" for="to">도착지 / Nơi nhận</label><select id="to"></select></div><div id="routeInfo" class="help"></div><label for="notes">비고 / Ghi chú</label><textarea id="notes" maxlength="500" rows="2"></textarea></section>
+<div class="actions"><button id="clear">초기화 / Làm mới</button><button id="validate" class="primary">거래 검증 / Kiểm tra</button></div><div id="result" class="status" hidden role="status"></div><p class="help">검증만 실행합니다. 재고·원장 변경 없음 / Chỉ kiểm tra, không thay đổi tồn kho hoặc nhật ký.</p>
+</div></main>
+<script>
+'use strict';
+// 배포 후 아래 주소 한 줄만 실제 웹 앱 /exec URL로 교체 (비밀번호/토큰 입력 금지).
+const API_URL='https://script.google.com/macros/s/AKfycbxYjNReGRaD4Zoa4tzc9LbtU3I-Lazxdj1XpntkyAMYwhnqqoiKXSOU2SRrF13lhXsF/exec';
+const $=id=>document.getElementById(id),S={db:null,item:null,asset:null,person:null,stream:null,timer:null,cameraToken:0,working:false,user:null,token:'',authEpoch:0,mustChange:false};
+const KEY='shinhan_erp_session_v2:'+API_URL;
+function readToken(){try{return localStorage.getItem(KEY)||'';}catch(e){return '';}}
+function writeToken(v){try{if(v)localStorage.setItem(KEY,v);else localStorage.removeItem(KEY);}catch(e){}}
+function wipeChangeInputs(){['currentPassword','newPassword','confirmPassword'].forEach(id=>$(id).value='');}
+function loginView(msg='',kind=''){S.authEpoch++;stopCamera();S.user=null;S.db=null;S.item=S.asset=S.person=null;S.token='';S.mustChange=false;writeToken('');$('form').hidden=true;$('passwordChange').hidden=true;wipeChangeInputs();$('login').hidden=false;$('password').value='';$('operatorName').textContent='';if(msg)status('authMsg',msg,kind);else $('authMsg').hidden=true;}
+function endView(){loginView();}
+async function request(body){
+ if(!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(API_URL))throw Error('웹 앱 URL 설정 필요 / Cần cài URL web app.');
+ const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),30000);
+ try{
+  const res=await fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(body),credentials:'omit',redirect:'follow',signal:ctl.signal});
+  if(!res.ok)throw Error('서버 접속 실패 / Lỗi kết nối: '+res.status);
+  let out;try{out=await res.json();}catch(e){throw Error('API 배포 설정 확인 / Kiểm tra triển khai API.');}
+  if(!out.ok){const e=Error(out.message||'Lỗi');e.code=out.code;throw e;}return out.data;
+ }catch(e){if(e.name==='AbortError')throw Error('접속 시간 초과 / Hết thời gian kết nối');if(e instanceof TypeError)throw Error('API 연결 실패 (배포·CORS 확인) / Lỗi kết nối API');throw e;}finally{clearTimeout(timer);}
+}
+async function loadCatalog(){
+ const epoch=S.authEpoch,data=await request({action:'catalog',token:S.token});if(epoch!==S.authEpoch)return;
+ S.user=data.user;
+ if(data.mustChange===true){S.db=null;showChange(true);return;}
+ if(!data.catalog)throw Error('API 버전 확인 / Kiểm tra phiên bản API.');
+ S.mustChange=false;S.db=data.catalog;clearForm();$('operatorName').textContent=S.user.name+' · '+S.user.id+' · '+S.user.role;
+ $('login').hidden=true;$('passwordChange').hidden=true;wipeChangeInputs();$('form').hidden=false;status('status','연결 완료 / Đã kết nối · '+S.db.items.length+' 품목 / vật tư','ok');
+}
+async function login(){
+ const pw=$('password').value;if(!/^[A-Za-z0-9]{8,64}$/.test(pw)||!/[A-Za-z]/.test(pw)||!/[0-9]/.test(pw)){status('authMsg','영문+숫자 8~64자리 / Chữ và số 8–64 ký tự','error');return;}
+ $('loginBtn').disabled=true;status('authMsg','로그인 중 / Đang đăng nhập…');
+ try{const data=await request({action:'login',password:pw});S.token=data.token;S.user=data.user;writeToken(data.token);$('password').value='';if(data.mustChange===true)showChange(true);else await loadCatalog();}catch(e){$('password').value='';status('authMsg',e.message,'error');}finally{$('loginBtn').disabled=false;}
+}
+function showChange(required){
+ stopCamera();S.mustChange=required===true;$('form').hidden=true;$('login').hidden=true;$('passwordChange').hidden=false;
+ $('changeName').textContent=S.user?S.user.name+' · '+S.user.id:'';
+ $('changeGuide').textContent=S.mustChange?'임시 비밀번호를 변경해야 거래 화면으로 이동할 수 있습니다 / Cần đổi mật khẩu tạm trước khi sử dụng.':'변경하면 다른 기기의 로그인도 해제됩니다 / Đổi mật khẩu sẽ đăng xuất các thiết bị khác.';
+ $('changeCancel').hidden=S.mustChange;wipeChangeInputs();$('changeMsg').hidden=true;
+ status('status','비밀번호 변경 / Đổi mật khẩu');
+}
+function passwordOK(p){return /^[A-Za-z0-9]{8,64}$/.test(p)&&/[A-Za-z]/.test(p)&&/[0-9]/.test(p);}
+async function changePassword(){
+ const a=$('currentPassword').value,b=$('newPassword').value,c=$('confirmPassword').value;
+ if(!passwordOK(a)||!passwordOK(b)){status('changeMsg','영문+숫자 8~64자리 / Chữ và số 8–64 ký tự','error');return;}
+ if(a===b||b!==c){status('changeMsg','새 비밀번호는 현재 비밀번호와 달라야 하며 확인란과 일치해야 합니다 / Mật khẩu mới phải khác mật khẩu cũ và khớp xác nhận.','error');return;}
+ const epoch=S.authEpoch;$('changeSubmit').disabled=true;$('changeCancel').disabled=true;$('changeLogout').disabled=true;status('changeMsg','변경 중 / Đang đổi…');
+ try{
+   const data=await request({action:'changePassword',token:S.token,currentPassword:a,newPassword:b});
+   if(epoch!==S.authEpoch)return;
+   S.token=data.token;S.user=data.user;S.mustChange=false;writeToken(data.token);wipeChangeInputs();
+   try{await loadCatalog();}catch(e){loginView('비밀번호 변경 완료. 새 비밀번호로 다시 로그인 / Đã đổi mật khẩu. Đăng nhập lại bằng mật khẩu mới.','ok');status('status','로그인 필요 / Cần đăng nhập');return;}
+   status('status','비밀번호 변경 완료 / Đã đổi mật khẩu','ok');
+ }catch(e){
+   if(epoch!==S.authEpoch)return;
+   if(e.code==='AUTH_REQUIRED'){loginView(e.message,'error');status('status','로그인 필요 / Cần đăng nhập');}
+   else {wipeChangeInputs();status('changeMsg',e.message+' · 연결 오류 시 새 비밀번호로 로그인 확인 / Nếu mất kết nối, thử đăng nhập bằng mật khẩu mới.','error');}
+ }finally{$('changeSubmit').disabled=false;$('changeCancel').disabled=false;$('changeLogout').disabled=false;}
+}
+async function logout(){
+ const old=S.token;endView();
+ try{await request({action:'logout',token:old});status('status','로그아웃 / Đã đăng xuất');$('authMsg').hidden=true;}
+ catch(e){status('authMsg','기기 로그아웃 완료, 서버 세션 해제 실패 / Đã đăng xuất thiết bị, chưa hủy phiên máy chủ.','error');status('status','로그아웃 / Đã đăng xuất');}
+}
+let decoderPromise;
+function loadDecoder(){if(typeof jsQR==='function')return Promise.resolve();if(!decoderPromise)decoderPromise=new Promise((resolve,reject)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';sc.referrerPolicy='no-referrer';sc.onload=resolve;sc.onerror=()=>{decoderPromise=null;sc.remove();reject(Error('QR decoder unavailable'));};document.head.appendChild(sc);});return decoderPromise;}
+
+const by=(arr,id)=>arr.find(x=>x.id===id),upper=s=>String(s||'').trim().toUpperCase();
+function status(id,msg,kind=''){$(id).textContent=msg;$(id).className=id==='scanStatus'?'help':'status '+kind;$(id).hidden=false;}
+async function call(method,arg){try{return await request({action:'validate',token:S.token,data:arg});}catch(e){if(e.code==='AUTH_REQUIRED'){loginView(e.message,'error');status('status','로그인 필요 / Cần đăng nhập');}else if(e.code==='PASSWORD_CHANGE_REQUIRED'){S.db=null;showChange(true);}throw e;}}
+function fill(el,arr,keep='',label=x=>x.id+' · '+x.name){el.replaceChildren(new Option('선택 / Chọn',''));arr.forEach(x=>el.add(new Option(label(x),x.id)));if(arr.some(x=>x.id===keep))el.value=keep;}
+function trade(){return by(S.db.trades,$('trade').value);}
+function updateTrades(preferred=$('trade').value){const list=S.item?S.db.trades.filter(x=>S.item.allowed.includes(x.id)):S.db.trades;fill($('trade'),list,preferred,x=>x.name);if(!$('trade').value&&list.length===1)$('trade').value=list[0].id;}
+function markChanged(){$('result').hidden=true;}
+function refreshRoute(reset=false){
+ const r=trade(),a=$('from'),b=$('to'),oldFrom=reset?'':a.value,oldTo=reset?'':b.value;
+ $('personWrap').hidden=!r||!(['ISSUE','RETURN','LOAN','RECOVER'].includes(r.id)||r.receiver);
+ const person=S.person,kind=r?.id;
+ const lists={INTERNAL:S.db.loc.filter(x=>x.active),EXTERNAL:S.db.companies,TEAM:S.db.teams.filter(x=>x.active)};
+ function side(type,side,prev){
+  const wrap=$(side+'Wrap'),el=$(side),label=$(side+'Label');
+  if(!type||!lists[type]||side==='to'&&kind==='ISSUE'){wrap.hidden=true;el.replaceChildren();return;}
+  wrap.hidden=false;const arr=type==='TEAM'&&side==='from'?S.db.teams:type==='INTERNAL'&&side==='from'&&kind==='TRANSFER'?S.db.loc:lists[type];
+  const desc={INTERNAL:'보관처 / Kho',EXTERNAL:'외부업체 / Đối tác',TEAM:'작업팀 / Tổ'}[type];
+  label.textContent=(side==='from'?'출발 / Xuất: ':'도착 / Nhận: ')+desc;
+  const preferred=prev||(type==='TEAM'&&kind==='RETURN'?person?.team:'')||'';
+  fill(el,arr,preferred);
+ }
+ side(r?.from,'from',oldFrom);side(r?.to,'to',oldTo);
+ $('routeInfo').textContent=!r?'거래구분 선택 / Chọn loại giao dịch':kind==='ISSUE'?'도착 작업팀 / Tổ nhận: '+(person?.team||'—'):kind==='RETURN'?'원래 지급받은 팀 확인 / Kiểm tra tổ đã nhận':kind==='LOAN'||kind==='RECOVER'?'대여·회수 대상 / Người mượn, trả: '+(person?.id||'—'):'';
+ markChanged();
+}
+function chooseItem(item,asset=null){
+ if(!item)throw Error('미등록 품목 / Vật tư chưa đăng ký');
+ const old=$('trade').value;S.item=item;S.asset=asset;
+ $('itemSearch').value='';$('itemResults').replaceChildren();
+ $('itemInfo').textContent=item.id+' · '+item.name+' · '+item.spec+' · '+item.unit+(asset?'\n'+asset.id+' · '+asset.status:'')+(item.mode==='ASSET'&&!asset?'\n개체 선택 필요 / Chọn tài sản':'');
+ $('itemInfo').style.whiteSpace='pre-line';$('qty').value='1';$('qty').readOnly=item.mode==='ASSET';
+ updateTrades(old);refreshRoute(old!==$('trade').value);
+ if(old&&!$('trade').value)status('scanStatus','품목에 맞는 거래구분을 선택 / Chọn loại giao dịch phù hợp');
+}
+function choosePerson(p){
+ if(!p)throw Error('미등록 인원 / Nhân sự chưa đăng ký');
+ S.person=p;$('personSearch').value='';$('personResults').replaceChildren();
+ $('personInfo').textContent=p.id+' · '+p.name+' · '+[p.site,p.team].filter(Boolean).join(' / ')+(p.active?'':' · 비활성 / Ngừng hoạt động');
+ if(trade()?.id==='RETURN')$('from').value='';
+ refreshRoute(false);
+}
+function scan(raw){
+ const val=String(raw||'').trim(),i=val.indexOf(':'),type=upper(val.slice(0,i)),id=upper(val.slice(i+1));let msg;
+ if(i<1||!id)throw Error('QR 형식 오류 / Sai định dạng QR');
+ if(type==='EMP'){const p=S.db.people.find(x=>upper(x.id)===id);choosePerson(p);msg=p.id+' · '+p.name;}
+ else if(type==='ITEM'){const item=S.db.items.find(x=>upper(x.id)===id);chooseItem(item);msg=item.id;}
+ else if(type==='ASSET'){const a=S.db.assets.find(x=>upper(x.id)===id);if(!a)throw Error('사용 가능한 개체 없음 / Không tìm thấy tài sản');chooseItem(by(S.db.items,a.item),a);msg=a.id;}
+ else if(type==='LOC')throw Error('보관처는 목록에서 선택 / Chọn kho trong danh sách');
+ else throw Error('지원 QR: ITEM / ASSET / EMP');
+ status('scanStatus','인식 완료 / Đã nhận: '+msg);if(navigator.vibrate)navigator.vibrate(80);markChanged();
+}
+function manual(){try{scan($('raw').value);$('raw').value='';}catch(e){status('scanStatus',e.message);}}
+function resultButton(root,text,fn){const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;root.appendChild(b);}
+function searchItems(){
+ const q=upper($('itemSearch').value),root=$('itemResults');root.replaceChildren();if(!q)return;
+ const items=S.db.items.filter(x=>upper([x.id,x.name,x.spec].join(' ')).includes(q));
+ const assets=S.db.assets.filter(x=>upper(x.id).includes(q)||S.item&&S.item.id===x.item&&q===upper(S.item.id));
+ assets.slice(0,25).forEach(a=>{const x=by(S.db.items,a.item);resultButton(root,a.id+' · '+x.name+' · '+a.status,()=>chooseItem(x,a));});
+ items.slice(0,25).forEach(x=>resultButton(root,x.id+' · '+x.name+' · '+x.spec,()=>{chooseItem(x);if(x.mode==='ASSET'){$('itemSearch').value=x.id;searchItems();}}));
+}
+function searchPeople(){const q=upper($('personSearch').value),root=$('personResults');root.replaceChildren();if(!q)return;S.db.people.filter(x=>upper([x.id,x.name,x.team].join(' ')).includes(q)).slice(0,30).forEach(x=>resultButton(root,x.id+' · '+x.name+' · '+x.team,()=>choosePerson(x)));}
+function stopCamera(){S.cameraToken++;if(S.timer)clearTimeout(S.timer);S.timer=null;if(S.stream)S.stream.getTracks().forEach(t=>t.stop());S.stream=null;$('video').srcObject=null;$('cameraPanel').hidden=true;}
+async function decode(source,w,h){if(!w||!h)return '';if('BarcodeDetector'in window){try{const d=new BarcodeDetector({formats:['qr_code']}),v=await d.detect(source);if(v.length)return v[0].rawValue;}catch(e){}}
+ try{await loadDecoder();}catch(e){return '';}if(typeof jsQR==='function'){const canvas=document.createElement('canvas'),ratio=Math.min(1,1280/Math.max(w,h));canvas.width=Math.max(1,Math.round(w*ratio));canvas.height=Math.max(1,Math.round(h*ratio));const c=canvas.getContext('2d',{willReadFrequently:true});c.drawImage(source,0,0,canvas.width,canvas.height);const im=c.getImageData(0,0,canvas.width,canvas.height),v=jsQR(im.data,im.width,im.height,{inversionAttempts:'attemptBoth'});return v?.data||'';}return '';
+}
+async function startCamera(){
+ stopCamera();const token=S.cameraToken;
+ try{if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera unavailable');
+ const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+ if(token!==S.cameraToken){stream.getTracks().forEach(t=>t.stop());return;}
+ S.stream=stream;$('cameraPanel').hidden=false;$('video').srcObject=stream;await $('video').play();
+ const tick=async()=>{if(token!==S.cameraToken)return;try{const raw=await decode($('video'),$('video').videoWidth,$('video').videoHeight);if(token!==S.cameraToken)return;if(raw){const now=Date.now();if(raw!==S.lastRaw||now-(S.lastRawAt||0)>1800){S.lastRaw=raw;S.lastRawAt=now;try{scan(raw);}catch(e){status('scanStatus',e.message);}}}}catch(e){}if(token===S.cameraToken)S.timer=setTimeout(tick,250);};tick();
+ }catch(e){stopCamera();status('scanStatus','카메라 제한: 사진 QR 또는 직접 입력 사용 / Camera bị hạn chế: dùng ảnh QR hoặc nhập mã');}
+}
+async function photo(file){
+ if(!file)return;stopCamera();const url=URL.createObjectURL(file);
+ try{const img=new Image();img.src=url;await img.decode();const v=await decode(img,img.naturalWidth,img.naturalHeight);if(!v)throw Error('QR 미인식 / Không đọc được QR');scan(v);}catch(e){status('scanStatus',e.message);}finally{URL.revokeObjectURL(url);$('photoInput').value='';}
+}
+async function validate(){
+ if(S.working)return;const r=trade(),p=S.person;
+ if(!r||!S.item||!S.user){status('result','거래·물품·담당자 선택 / Chọn giao dịch, vật tư, người phụ trách','error');return;}
+ const usesPerson=!$('personWrap').hidden,receiver=usesPerson?(p?.id||''):'';
+ const req={kind:r.id,item:S.item.id,asset:S.asset?.id||'',qty:$('qty').value,from:$('from').value,to:$('to').value,receiver,notes:$('notes').value};
+ S.working=true;$('validate').disabled=true;status('result','검증 중 / Đang kiểm tra…');
+ try{const d=await call('erp09ValidatePreview',req);status('result','검증 통과 / Hợp lệ (미기록 / Chưa ghi)\n'+d.item+(d.asset?' · '+d.asset:'')+' × '+d.qty+'\n'+d.from+' → '+d.to+'\n'+d.mode,'ok');}
+ catch(e){status('result',e.message,'error');}finally{S.working=false;$('validate').disabled=false;}
+}
+function clearForm(){stopCamera();S.item=S.asset=S.person=null;['itemSearch','personSearch','raw','notes'].forEach(id=>$(id).value='');['itemInfo','personInfo','scanStatus'].forEach(id=>$(id).textContent='');['itemResults','personResults'].forEach(id=>$(id).replaceChildren());$('qty').value=1;$('qty').readOnly=false;updateTrades('');refreshRoute(true);}
+$('trade').onchange=()=>refreshRoute(true);$('qty').oninput=markChanged;$('from').onchange=markChanged;$('to').onchange=markChanged;$('notes').oninput=markChanged;$('itemSearch').oninput=searchItems;$('personSearch').oninput=searchPeople;$('rawApply').onclick=manual;$('raw').onkeydown=e=>{if(e.key==='Enter')manual();};$('camera').onclick=startCamera;$('stop').onclick=stopCamera;$('photo').onclick=()=>$('photoInput').click();$('photoInput').onchange=e=>photo(e.target.files[0]);$('validate').onclick=validate;$('clear').onclick=clearForm;window.addEventListener('pagehide',stopCamera);
+$('loginBtn').onclick=login;$('logout').onclick=logout;$('openChange').onclick=()=>showChange(false);$('changeLogout').onclick=logout;$('changeCancel').onclick=()=>{if(!S.mustChange){$('passwordChange').hidden=true;wipeChangeInputs();$('form').hidden=false;status('status','연결 완료 / Đã kết nối','ok');}};$('changeSubmit').onclick=changePassword;$('password').onkeydown=e=>{if(e.key==='Enter')login();};
+(async()=>{S.token=readToken();if(S.token){try{await loadCatalog();return;}catch(e){if(e.code==='AUTH_REQUIRED'){loginView(e.message,'error');}else{$('login').hidden=false;status('authMsg',e.message+' · 새로고침 / Tải lại','error');}status('status','로그인 필요 / Cần đăng nhập');return;}}$('login').hidden=false;status('status','로그인 필요 / Cần đăng nhập');})();
+</script></body></html>
